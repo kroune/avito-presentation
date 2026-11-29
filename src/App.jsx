@@ -4,6 +4,7 @@ import architectureSource from '../architecture.svg?raw';
 const QaCanvas = lazy(() => import('./QaCanvas.jsx'));
 const FULL_VIEW = [0, 0, 4613.846071636623, 1862.599161144844];
 const LAST_SLIDE = 7;
+const EXPORT_MODE = new URLSearchParams(window.location.search).has('export');
 const svgDocument = new DOMParser().parseFromString(architectureSource, 'image/svg+xml');
 const architectureMarkup = svgDocument.documentElement.innerHTML;
 
@@ -11,7 +12,8 @@ const slides = [
   { layout: 'title' },
   {
     title: 'Артефакт → проверка → feedback',
-    view: [0, 890, 850, 880],
+    view: [-30, 870, 910, 920],
+    fade: false,
   },
   {
     title: 'Два режима генерации тестов. Остальное заполняем fuzzer’ом',
@@ -20,7 +22,7 @@ const slides = [
   },
   {
     title: 'Тесты LLM в приоритете, остальное время гоняем тесты fuzzer’а',
-    view: [1740, 0, 1760, 545],
+    view: [1725, -10, 1775, 555],
     masks: [[2500, 520, 1050, 30]],
     cue: <><span>90 s head start · приоритет model queue</span><span>warnings + verdicts возвращаются в сессию</span></>,
     metric: '42–44/50',
@@ -28,22 +30,19 @@ const slides = [
   },
   {
     title: 'Candidate → доказательство',
-    view: [1260, 710, 1280, 1160],
+    view: [1250, 700, 1310, 1200],
     cue: <><code>spec OK · reference OK · target fails</code><span>multi-answer → output checker · cross-gating</span></>,
-    metric: '42/42',
-    metricLabel: 'HACKED в local judge replay',
   },
   {
     title: 'Локальная проверка',
-    view: [2520, 465, 1200, 990],
-    cue: <><span>compile/run cache · CPU time · judge environment</span><span>результат уходит и в gate, и в LLM feedback</span></>,
-    metric: 'C++ ≠ Python',
-    metricLabel: 'разная калибровка TL',
+    view: [2520, 475, 1200, 785],
+    masks: [[2800, 475, 500, 52]],
+    cue: <><span>compile/run cache · CPU time · judge environment</span><span>результат уходит и в gate, и в LLM feedback</span><span>у C++ и Python разная калибровка TL</span></>,
   },
   {
     title: 'Только HACKED останавливает работу',
-    view: [2110, 900, 2530, 990],
-    masks: [[2500, 900, 1220, 330]],
+    view: [2050, 900, 2620, 990],
+    masks: [[2050, 900, 1670, 362]],
     cue: <><span>≤ 1 PENDING · NOT_HACKED → next candidate</span><span>cleanup гасит стратегии и LLM-сессии</span></>,
   },
   {
@@ -74,9 +73,12 @@ function ArrowIcon({ direction = 'right' }) {
   );
 }
 
+const FADE_PX = 36;
+
 function Architecture({ index, onHotspot }) {
   const svgRef = useRef(null);
   const clipRef = useRef(null);
+  const fadeRef = useRef(null);
   const currentView = useRef([...FULL_VIEW]);
 
   useEffect(() => {
@@ -85,6 +87,7 @@ function Architecture({ index, onHotspot }) {
     const from = [...currentView.current];
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const duration = reduceMotion ? 0 : 900;
+    const fadeEnabled = slides[index].layout !== 'map' && slides[index].fade !== false;
     let frame;
     let cancelled = false;
 
@@ -95,6 +98,24 @@ function Architecture({ index, onHotspot }) {
       clipRef.current?.setAttribute('y', view[1]);
       clipRef.current?.setAttribute('width', view[2]);
       clipRef.current?.setAttribute('height', view[3]);
+
+      const fade = fadeRef.current;
+      if (!fade || !svg) return;
+      if (!fadeEnabled) {
+        fade.setAttribute('display', 'none');
+        return;
+      }
+      // Fade width is constant on screen, so convert it into user units of the current view.
+      const box = svg.getBoundingClientRect();
+      const scale = Math.min(box.width / view[2], box.height / view[3]) || 1;
+      const size = FADE_PX / scale;
+      const [x, y, w, h] = view;
+      const [left, right, top, bottom] = fade.children;
+      fade.removeAttribute('display');
+      left.setAttribute('x', x); left.setAttribute('y', y); left.setAttribute('width', size); left.setAttribute('height', h);
+      right.setAttribute('x', x + w - size); right.setAttribute('y', y); right.setAttribute('width', size); right.setAttribute('height', h);
+      top.setAttribute('x', x); top.setAttribute('y', y); top.setAttribute('width', w); top.setAttribute('height', size);
+      bottom.setAttribute('x', x); bottom.setAttribute('y', y + h - size); bottom.setAttribute('width', w); bottom.setAttribute('height', size);
     };
 
     if (duration === 0) {
@@ -132,6 +153,22 @@ function Architecture({ index, onHotspot }) {
           <clipPath id="presentation-crop" clipPathUnits="userSpaceOnUse">
             <rect ref={clipRef} x={FULL_VIEW[0]} y={FULL_VIEW[1]} width={FULL_VIEW[2]} height={FULL_VIEW[3]} />
           </clipPath>
+          <linearGradient id="fade-left" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#ffffff" stopOpacity="1" />
+            <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="fade-right" x1="1" y1="0" x2="0" y2="0">
+            <stop offset="0" stopColor="#ffffff" stopOpacity="1" />
+            <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="fade-top" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffffff" stopOpacity="1" />
+            <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="fade-bottom" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0" stopColor="#ffffff" stopOpacity="1" />
+            <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+          </linearGradient>
         </defs>
         <g clipPath="url(#presentation-crop)">
           <g dangerouslySetInnerHTML={{ __html: architectureMarkup }} />
@@ -139,6 +176,12 @@ function Architecture({ index, onHotspot }) {
         {slides[index].masks?.map((rect) => (
           <rect key={rect.join('-')} className="scene-mask" x={rect[0]} y={rect[1]} width={rect[2]} height={rect[3]} />
         ))}
+        <g ref={fadeRef} className="edge-fade" display="none">
+          <rect fill="url(#fade-left)" />
+          <rect fill="url(#fade-right)" />
+          <rect fill="url(#fade-top)" />
+          <rect fill="url(#fade-bottom)" />
+        </g>
         {index === LAST_SLIDE && (
           <g className="map-hotspots">
             {hotspots.map(({ target, label, rect }) => (
@@ -291,7 +334,7 @@ export default function App() {
 
   return (
     <main
-      className={`deck layout-${slide.layout || 'focus'} ${cuesVisible ? '' : 'cues-hidden'}`}
+      className={`deck layout-${slide.layout || 'focus'} ${cuesVisible ? '' : 'cues-hidden'} ${EXPORT_MODE ? 'export' : ''}`}
       onClick={(event) => {
         if (helpVisible || event.target.closest('button, a')) return;
         if (index < LAST_SLIDE) next();

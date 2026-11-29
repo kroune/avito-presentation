@@ -48,13 +48,17 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(25, 113, 194, .3
 
 .architecture {
   position: absolute;
-  inset: 13vh 2.4vw 19vh;
+  inset: 12vh 2.4vw 13.5vh;
   opacity: 1;
   transition: opacity .45s ease;
 }
 .architecture--hidden { opacity: 0; pointer-events: none; }
 .architecture__svg { display: block; width: 100%; height: 100%; overflow: hidden; }
-.layout-map .architecture { inset: 13vh 2vw 20vh; }
+.layout-map .architecture { inset: 12vh 2vw 13.5vh; }
+/* Slides without a cue (slide 1) can use the whole vertical space. */
+.deck:not(:has(.cue)) .architecture { inset: 12vh 2.4vw 6vh; }
+/* Soft crop edges are drawn inside the SVG (see Architecture) because print ignores CSS masks. */
+.edge-fade rect { pointer-events: none; }
 
 .title-slide {
   position: absolute;
@@ -96,12 +100,13 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(25, 113, 194, .3
   animation: caption-in .5s .08s ease-out both;
 }
 .slide-header__index {
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: 'IBM Plex Mono', 'SF Mono', Menlo, ui-monospace, monospace;
   color: var(--blue);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: .08em;
 }
+.slide-header__index { display: none; }
 .slide-header h2 {
   margin: 0;
   font-size: clamp(28px, 2.75vw, 50px);
@@ -134,14 +139,14 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(25, 113, 194, .3
   background: rgba(246, 248, 250, .88);
   backdrop-filter: blur(10px);
   color: #4c5660;
-  font-size: clamp(11px, .95vw, 15px);
-  line-height: 1.4;
+  font-size: clamp(12px, 1.05vw, 20px);
+  line-height: 1.45;
 }
 .cue__notes code {
   width: fit-content;
   color: #26323e;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: .96em;
+  font-family: 'IBM Plex Mono', 'SF Mono', Menlo, ui-monospace, monospace;
+  font-size: .94em;
 }
 .metric {
   display: flex;
@@ -158,7 +163,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(25, 113, 194, .3
   font-weight: 650;
   white-space: nowrap;
 }
-.metric span { margin-top: 7px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.metric span { margin-top: 7px; color: var(--muted); font-size: 13px; white-space: nowrap; }
 
 .editor-launch {
   pointer-events: auto;
@@ -185,9 +190,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(25, 113, 194, .3
   right: 4vw;
   top: 5.2vh;
   color: #8b949d;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: 11px;
-  letter-spacing: .08em;
+  font-family: 'IBM Plex Mono', 'SF Mono', Menlo, ui-monospace, monospace;
+  font-size: 18px;
+  letter-spacing: .06em;
 }
 .layout-title .slide-number { display: none; }
 
@@ -223,7 +228,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(25, 113, 194, .3
 .controls button.active { color: var(--blue); background: #e7f1fa; }
 .controls svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .controls .flip { transform: rotate(180deg); }
-.controls .help-button { font-family: 'IBM Plex Mono', monospace; font-size: 14px; }
+.controls .help-button { font-family: 'IBM Plex Mono', 'SF Mono', Menlo, ui-monospace, monospace; font-size: 14px; }
 .cue ~ .controls { bottom: 3.5vh; }
 .cue:not(:has(.editor-launch)) { right: 15vw; }
 .cue:has(.editor-launch) { right: 16vw; }
@@ -321,8 +326,18 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(25, 113, 194, .3
 }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
+/* PDF export: no interactive chrome, static layout. */
+@page { size: 1920px 1080px; margin: 0; }
+.export .controls, .export .editor-launch { display: none; }
+.export .cue, .export .cue:not(:has(.editor-launch)), .export .cue:has(.editor-launch) { right: 4vw; }
+.export .cue__notes { backdrop-filter: none; background: #f4f6f8; }
+.export .ambient { filter: none; }
+.export *, .export *::before, .export *::after { animation: none !important; transition: none !important; }
+.export .title-slide { transform: translateY(-52%); }
+.export .title-slide h1 span::after { transform: rotate(-1.5deg) scaleX(1); }
+
 @media (max-width: 900px) {
-  .architecture { inset: 16vh 0 27vh; }
+  .architecture, .deck:not(:has(.cue)) .architecture { inset: 16vh 0 27vh; }
   .layout-map .architecture { inset: 17vh 0 29vh; }
   .slide-header { left: 5vw; top: 5vh; gap: 10px; }
   .slide-number { right: 5vw; top: 5.5vh; }

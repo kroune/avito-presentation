@@ -6,5 +6,6 @@ export default defineConfig({
   plugins: [react()],
   build: {
     chunkSizeWarningLimit: 1800,
+    rollupOptions: { input: 'deck.html' },
   },
 });
