@@ -75,7 +75,7 @@ try {
   }
 
   const bytes = await pdf.save();
-  const publicPath = path.join(root, 'public', 'hackagent-defense.pdf');
+  const publicPath = path.join(root, 'hackagent-defense.pdf');
   await writeFile(publicPath, bytes);
   await writeFile(path.join(root, 'dist', 'hackagent-defense.pdf'), bytes);
   console.log(`PDF: ${publicPath}`);
