@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "export:pdf": "npm run build && node scripts/export-pdf.mjs"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
@@ -16,6 +17,8 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "6.3.0",
+    "pdf-lib": "^1.17.1",
+    "playwright-core": "^1.65.1",
     "vite": "8.4.0"
   }
 }

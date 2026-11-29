@@ -11,35 +11,31 @@ const slides = [
   { layout: 'title' },
   {
     title: 'Артефакт → проверка → feedback',
-    view: [0, 930, 820, 760],
-    cue: <><code>x = spec / checker</code><span>rejected возвращает failing case</span></>,
-    metric: '4–6 → 0–2',
-    metricLabel: 'wasted turns / session',
+    view: [0, 890, 850, 880],
   },
   {
-    title: 'Один spec. Два режима.',
+    title: 'Два режима генерации тестов. Остальное заполняем fuzzer’ом',
     view: [1255, 15, 1240, 690],
-    cue: <><code>ValidatorIO = testlib</code><code>GeneratorIO = jngen</code><span>samples · mutations · variety · reference OK</span></>,
-    metric: '0/5 → 5/5',
-    metricLabel: 'task 7 после variety floor',
+    cue: <><code>ValidatorIO = testlib</code><code>GeneratorIO = jngen</code></>,
   },
   {
-    title: 'Fuzzer — фоном. LLM — по остатку.',
-    view: [1710, 0, 1790, 735],
+    title: 'Тесты LLM в приоритете, остальное время гоняем тесты fuzzer’а',
+    view: [1740, 0, 1760, 545],
+    masks: [[2500, 520, 1050, 30]],
     cue: <><span>90 s head start · приоритет model queue</span><span>warnings + verdicts возвращаются в сессию</span></>,
     metric: '42–44/50',
     metricLabel: 'без attack-запросов к LLM',
   },
   {
     title: 'Candidate → доказательство',
-    view: [1260, 710, 1220, 1030],
+    view: [1260, 710, 1280, 1160],
     cue: <><code>spec OK · reference OK · target fails</code><span>multi-answer → output checker · cross-gating</span></>,
     metric: '42/42',
     metricLabel: 'HACKED в local judge replay',
   },
   {
-    title: 'Verdict рождается в процессе',
-    view: [2460, 465, 1260, 990],
+    title: 'Локальная проверка',
+    view: [2520, 465, 1200, 990],
     cue: <><span>compile/run cache · CPU time · judge environment</span><span>результат уходит и в gate, и в LLM feedback</span></>,
     metric: 'C++ ≠ Python',
     metricLabel: 'разная калибровка TL',
@@ -47,6 +43,7 @@ const slides = [
   {
     title: 'Только HACKED останавливает работу',
     view: [2110, 900, 2530, 990],
+    masks: [[2500, 900, 1220, 330]],
     cue: <><span>≤ 1 PENDING · NOT_HACKED → next candidate</span><span>cleanup гасит стратегии и LLM-сессии</span></>,
   },
   {
@@ -79,6 +76,7 @@ function ArrowIcon({ direction = 'right' }) {
 
 function Architecture({ index, onHotspot }) {
   const svgRef = useRef(null);
+  const clipRef = useRef(null);
   const currentView = useRef([...FULL_VIEW]);
 
   useEffect(() => {
@@ -93,6 +91,10 @@ function Architecture({ index, onHotspot }) {
     const draw = (view) => {
       currentView.current = view;
       svg?.setAttribute('viewBox', view.join(' '));
+      clipRef.current?.setAttribute('x', view[0]);
+      clipRef.current?.setAttribute('y', view[1]);
+      clipRef.current?.setAttribute('width', view[2]);
+      clipRef.current?.setAttribute('height', view[3]);
     };
 
     if (duration === 0) {
@@ -126,7 +128,17 @@ function Architecture({ index, onHotspot }) {
         role="img"
         aria-label="Архитектура hackagent"
       >
-        <g dangerouslySetInnerHTML={{ __html: architectureMarkup }} />
+        <defs>
+          <clipPath id="presentation-crop" clipPathUnits="userSpaceOnUse">
+            <rect ref={clipRef} x={FULL_VIEW[0]} y={FULL_VIEW[1]} width={FULL_VIEW[2]} height={FULL_VIEW[3]} />
+          </clipPath>
+        </defs>
+        <g clipPath="url(#presentation-crop)">
+          <g dangerouslySetInnerHTML={{ __html: architectureMarkup }} />
+        </g>
+        {slides[index].masks?.map((rect) => (
+          <rect key={rect.join('-')} className="scene-mask" x={rect[0]} y={rect[1]} width={rect[2]} height={rect[3]} />
+        ))}
         {index === LAST_SLIDE && (
           <g className="map-hotspots">
             {hotspots.map(({ target, label, rect }) => (
@@ -195,10 +207,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const syncFromHash = () => {
+      const fromHash = Number(window.location.hash.slice(1));
+      setIndex(Number.isInteger(fromHash) && fromHash >= 1 && fromHash <= LAST_SLIDE ? fromHash : 0);
+    };
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, []);
+
+  useEffect(() => {
     window.history.replaceState(null, '', index ? `#${index}` : window.location.pathname);
     document.title = index
       ? `${slides[index].title} — hackagent`
-      : 'Почему сначала spec, а не контртест?';
+      : 'Как найти 44/50 контртестов без LLM?';
   }, [index]);
 
   useEffect(() => {
@@ -237,7 +258,7 @@ export default function App() {
     let touchStart = null;
     const onTouchStart = (event) => { touchStart = event.changedTouches[0].clientX; };
     const onTouchEnd = (event) => {
-      if (touchStart === null || mode !== 'presentation') return;
+      if (touchStart === null || mode !== 'presentation' || helpVisible) return;
       const delta = event.changedTouches[0].clientX - touchStart;
       if (Math.abs(delta) > 60) delta < 0 ? next() : previous();
       touchStart = null;
@@ -248,7 +269,7 @@ export default function App() {
       window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchend', onTouchEnd);
     };
-  }, [mode, next, previous]);
+  }, [helpVisible, mode, next, previous]);
 
   if (mode === 'editor') {
     return (
@@ -272,7 +293,7 @@ export default function App() {
     <main
       className={`deck layout-${slide.layout || 'focus'} ${cuesVisible ? '' : 'cues-hidden'}`}
       onClick={(event) => {
-        if (event.target.closest('button, a')) return;
+        if (helpVisible || event.target.closest('button, a')) return;
         if (index < LAST_SLIDE) next();
       }}
     >
@@ -282,7 +303,7 @@ export default function App() {
 
       {index === 0 ? (
         <header className="title-slide" key="title">
-          <h1>Почему сначала <span>spec</span>,<br />а не контртест?</h1>
+          <h1>Как найти <span>44/50</span><br />контртестов без LLM?</h1>
         </header>
       ) : (
         <header className="slide-header" key={index}>
@@ -291,7 +312,7 @@ export default function App() {
         </header>
       )}
 
-      {index > 0 && (
+      {index > 0 && (slide.cue || slide.metric || index === LAST_SLIDE) && (
         <aside className="cue" key={`cue-${index}`}>
           <div className="cue__notes">{slide.cue}</div>
           {slide.metric && (
